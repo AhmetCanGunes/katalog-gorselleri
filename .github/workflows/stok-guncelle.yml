@@ -1,0 +1,30 @@
+name: Stok ve fiyat güncelle
+on:
+  schedule:
+    - cron: '15 * * * *' # her saat başı +15 dk
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: stok-guncelle
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            meta-feed.csv
+            scripts
+          sparse-checkout-cone-mode: false
+      - run: python3 scripts/stok-guncelle.py
+        env:
+          TICIMAX_FEED_URL: ${{ secrets.TICIMAX_FEED_URL }}
+          MIN_STOK: ${{ vars.MIN_STOK }}
+      - name: Değiştiyse kaydet
+        run: |
+          git diff --quiet meta-feed.csv && exit 0
+          git config user.name "stok-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Stok/fiyat güncellendi" -- meta-feed.csv
+          git pull --rebase -X theirs || true
+          git push
